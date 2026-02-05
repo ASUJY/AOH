@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>基金历史净值查询系统</title>
+    <link rel="stylesheet" href="/static/bootstrap-3.4.1-dist/css/bootstrap.css">
+</head>
+<body>
+
+<div class="container">
+    <h1 class="text-center" style="margin-bottom: 30px;">基金净值走势图查询</h1>
+
+    <!-- 基金查询表单 -->
+    <div class="row justify-content-center" style="margin-bottom: 30px;">
+        <div class="col-md-6 col-md-offset-3">
+            <form method="POST" class="input-group">
+                <input type="text" name="fund_code" class="form-control" placeholder="请输入6位基金代码（如：000001）"
+                       required>
+                <span class="input-group-btn">
+                        <button class="btn btn-primary" type="submit">查询并同步数据</button>
+                    </span>
+            </form>
+        </div>
+    </div>
+
+    <!-- 消息提示框 -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+    {% for category, message in messages %}
+    <!-- 警告框 -->
+    <div class="alert alert-{{ category }} alert-dismissible fade in" role="alert">
+        <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+            <span aria-hidden="true">&times;</span>
+        </button>
+        {{ message }}
+    </div>
+    {% endfor %}
+    {% endif %}
+    {% endwith %}
+
+    <!-- 基金基础信息展示 -->
+    {% if fund_info %}
+    <div class="panel panel-default" style="margin-bottom: 30px;">
+        <div class="panel-heading">
+            <h5 class="panel-title" style="margin:0;">基金基础信息</h5>
+        </div>
+        <div class="panel-body">
+            <p><strong>基金代码：</strong>{{ fund_info.fund_code }}</p>
+            <p><strong>基金名称：</strong>{{ fund_info.fund_name }}</p>
+            <p><strong>基金类型：</strong>{{ fund_info.fund_type }}</p>
+            <p><strong>成立日期：</strong>{{ fund_info.establish_date }}</p>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- 净值走势图 -->
+    {% if fund_info %}
+        {% if net_data_list and net_data_list|length > 0 %}
+        <div class="panel panel-default">
+            <div class="panel-heading">
+                <h5 class="panel-title" style="margin:0;">基金成立以来累计净值走势图</h5>
+            </div>
+            <div class="panel-body">
+                <p class="text-muted">当前展示数据量：{{ net_data_list|length }} 条</p>
+                <div id="chart" style="width: 100%; height: 600px;"></div>
+            </div>
+        </div>
+        {% else %}
+        <div class="alert alert-info">该基金暂无历史净值数据</div>
+        {% endif %}
+    {% endif %}
+</div>
+
+<script src="/static/jquery-3.6.0.min.js"></script>
+<script src="/static/bootstrap-3.4.1-dist/js/bootstrap.js"></script>
+<script src="/static/echarts.js"></script>
+<script>
+    // 校验ECharts是否加载成功
+    if (typeof echarts === 'undefined') {
+        console.error('ECharts 库加载失败！');
+        alert('图表组件加载失败，请检查网络或刷新页面');
+    }
+</script>
+
+<!-- ECharts 绘图逻辑（大数据优化版） -->
+{% if net_data_list and net_data_list|length > 0 %}
+<script>
+window.onload = function() {
+    const chartDom = document.getElementById('chart');
+    if (!chartDom) {
+        console.error('未找到图表容器 #chart');
+        return;
+    }
+
+    const myChart = echarts.init(chartDom, null, {
+        renderer: 'canvas',
+        useDirtyRect: false
+    });
+
+    const date_list = [];
+    const nav_list = [];
+
+    {% for item in net_data_list %}
+        var curr_date = "{{ item.net_date|string|default('', true) }}";
+        var curr_nav = parseFloat("{{ item.accumulated_nav|default(0, true) }}");
+        if(curr_date && !isNaN(curr_nav)){
+            date_list.push(curr_date);
+            nav_list.push(curr_nav);
+        }
+    {% endfor %}
+
+    const option = {
+        animation: false,
+        tooltip: {
+            trigger: 'axis',
+            backgroundColor: 'rgba(50,50,50,0.7)',
+            formatter: '{b}<br/>累计净值：{c}'
+        },
+        grid: {
+            left: '5%',
+            right: '5%',
+            bottom: '15%',
+            containLabel: true
+        },
+        xAxis: {
+            type: 'category',
+            boundaryGap: false,
+            data: date_list,
+            axisLabel: {
+                rotate: 45,
+                interval: Math.floor(date_list.length / 20)
+            }
+        },
+        yAxis: {
+            type: 'value',
+            name: '累计净值'
+        },
+        series: [{
+            name: '累计净值',
+            type: 'line',
+            data: nav_list,
+            smooth: true,
+            symbol: 'none',
+            lineStyle: { width: 1, color: '#1890ff' },
+            areaStyle: { opacity: 0.1, color: '#1890ff' }
+        }]
+    };
+
+    myChart.setOption(option);
+    window.addEventListener('resize', function() {
+        myChart.resize();
+    });
+}
+</script>
+{% endif %}
+
+</body>
+</html>
